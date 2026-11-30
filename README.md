@@ -1,5 +1,12 @@
 # Scroll Call
 
+[![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-C8A165?labelColor=141416) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
+
+**Log Comprehension results and their value using your own Price Log scans.**
+
+[Find Scroll Call on CurseForge](https://www.curseforge.com/members/masterred/projects) · [Frost Mage Suite](https://github.com/masterred92/FrostMageSuite) · [All MasterRed addons](https://github.com/masterred92)
+
+
 A gold log for a Mage's **Comprehension** on **WoW: Forever** (Interface 16001). Version 1.0.1. Part of Kenny's Frost Suite,
 and it works alone.
 
