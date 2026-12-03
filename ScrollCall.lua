@@ -53,13 +53,17 @@ function SC.ReadBags()
   if not (CC and CC.GetContainerNumSlots and CC.GetContainerItemInfo) then return nil end
   local snap = { counts = {}, bound = {}, names = {} }
   for bag = 0, (NUM_BAG_SLOTS or 4) do
-    for slot = 1, (FS.Call(CC.GetContainerNumSlots, bag) or 0) do
-      local info = FS.Call(CC.GetContainerItemInfo, bag, slot)
-      local id = type(info) == "table" and C.SafeNumber(info.itemID)
-      if id then
-        snap.counts[id] = (snap.counts[id] or 0) + (C.SafeNumber(info.stackCount) or 1)
-        if info.isBound == true then snap.bound[id] = true end
-        snap.names[id] = snap.names[id] or info.itemName
+    local slots = C.SafeNumber(FS.Call(CC.GetContainerNumSlots, bag))
+    if not slots then return nil end
+    for slot = 1, slots do
+      local ok, info = pcall(CC.GetContainerItemInfo, bag, slot)
+      if not ok or C.IsSecret(info) then return nil end
+      if info then
+        local id, count = C.SafeNumber(info.itemID), C.SafeNumber(info.stackCount)
+        if not id or not count or C.IsSecret(info.isBound) then return nil end
+        snap.counts[id] = (snap.counts[id] or 0) + count
+        if info.isBound then snap.bound[id] = (snap.bound[id] or 0) + count end
+        snap.names[id] = snap.names[id] or C.Safe(info.itemName)
       end
     end
   end
@@ -75,7 +79,10 @@ function SC.Diff(before, after)
   local gained, used, otherLeft = {}, 0, false
   for id, n in pairs(after.counts) do
     local d = n - (before.counts[id] or 0)
-    if d > 0 and not SC.SCROLLS[id] then gained[#gained + 1] = { id, d } end
+    if d > 0 and not SC.SCROLLS[id] then
+      local boundGain = (after.bound[id] or 0) - (before.bound[id] or 0)
+      gained[#gained + 1] = { id, d, boundGain }
+    end
   end
   for id, n in pairs(before.counts) do
     if not SC.SCROLLS[id] and (after.counts[id] or 0) < n then otherLeft = true end
@@ -89,11 +96,15 @@ function SC.Diff(before, after)
 end
 
 function SC.Price(id)
-  local hub = ns.Hub
-  if not (hub and hub.GetPrice) then return nil end
-  local rec = hub.GetPrice(id)
-  if type(rec) == "table" then return C.SafeNumber(rec.p) end
-  return nil
+  local pl = _G.KennyPriceLog
+  if not (pl and pl.GetTrustedPrice) then return nil end
+  local maxAge, now = 3 * 86400, C.Now()
+  local rec = FS.Call(pl.GetTrustedPrice, id, "faction", maxAge, now)
+  if type(rec) ~= "table" or C.Safe(rec.market) ~= "faction" then return nil end
+  local price, stamp = C.SafeNumber(rec.p), C.SafeNumber(rec.t)
+  if price and price > 0 and price < math.huge and stamp and stamp > 0 and stamp <= now and now - stamp <= maxAge then
+    return price
+  end
 end
 local function itemName(id, snap)
   local n = snap and snap.names[id]
@@ -110,9 +121,9 @@ function SC.Log(gained, after, how, uncertain)
   for _, g in ipairs(gained) do
     local id, n = g[1], g[2]
     local it = { itemID = id, count = n, name = itemName(id, after) }
-    if after.bound[id] then it.bound = true; if not uncertain then s.bound = s.bound + 1 end
+    if g[3] == n then it.bound = true; if not uncertain then s.bound = s.bound + 1 end
     else
-      local p = SC.Price(id)
+      local p = g[3] == 0 and SC.Price(id)
       if p then it.price = p * n; if not uncertain then s.worth = s.worth + it.price end
       elseif not uncertain then s.unpriced = s.unpriced + 1 end
     end
@@ -150,9 +161,11 @@ function SC.OnBags()
   if not after then return end
   local before = SC.snapshot
   SC.lastBags = nil -- only the bag update right before a cast event can be that cast's read
-  if SC.pending and before then
+  if not SC.known or SC.need or (SC.held and not SC.pending and C.Clock() - SC.held > WAIT) then
+    SC.held, SC.pending, SC.snapshot = nil, nil, after
+  elseif SC.pending and before then
     local gained, used, otherLeft = SC.Diff(before, after)
-    if #gained > 0 and used > 0 then SC.Log(gained, after, "cast", mixed(gained, used, otherLeft)); SC.pending = nil; SC.held = nil; SC.snapshot = after
+    if C.Clock() - SC.pending <= WAIT and #gained > 0 and used > 0 then SC.Log(gained, after, "cast", mixed(gained, used, otherLeft)); SC.pending = nil; SC.held = nil; SC.snapshot = after
     elseif C.Clock() - SC.pending > WAIT then
       if used > 0 then SC.Log({}, after, "cast") end
       SC.pending = nil; SC.held = nil; SC.snapshot = after
@@ -175,6 +188,7 @@ function SC.OnBags()
 end
 
 function SC.OnCast(spellID)
+  if not SC.known or SC.need then return end
   if C.IsSecret(spellID) then SC.hiddenCasts = SC.hiddenCasts + 1; return end
   if not SC.COMPREHEND[spellID] then return end
   SC.plainCasts = SC.plainCasts + 1
@@ -218,7 +232,10 @@ function SC.Slash(msg)
   if cmd == "log" then
     if #db.log == 0 then Core.Print(L["nothing logged yet"]) end
     for i = 1, math.min(10, #db.log) do Core.Print(date("%m-%d %H:%M ", db.log[i].t) .. SC.EntryText(db.log[i])) end
-  elseif cmd == "reset" then db.session = newSession(); db.log = {}; SC.last = nil; Core.Print(L["log cleared"]); SC.Update()
+  elseif cmd == "reset" then
+    SC.pending, SC.held, SC.lastBags = nil, nil, nil
+    SC.snapshot = SC.ReadBags()
+    db.session = newSession(); db.log = {}; SC.last = nil; Core.Print(L["log cleared"]); SC.Update()
   elseif cmd == "debug" then for _, l in ipairs(SC.DetectionLines()) do Core.Print(l) end
   elseif C.InCombat() then Core.Print(L["Scroll Call waits until combat ends."])
   else SC.asked = not SC.asked; SC.Update() end

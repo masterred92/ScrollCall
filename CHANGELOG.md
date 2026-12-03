@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Keep interrupted, expired and ineligible reads out of the log. Identify newly bound items by quantity and value tradable results using recent faction prices.
+
 ## 1.0.1 (Nov 20, 2026)
 
 - Layout fixes (FrostSuite-1.0 r4, shared by the suite): a status too long to sit beside the title moves to its own line instead of running into it, and box heights fit their text.
