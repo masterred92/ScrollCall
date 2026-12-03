@@ -12,7 +12,7 @@ W.fire("PLAYER_LOGIN")
 local SC, FS = ns.SC, _G.FrostSuite_1_0
 local row = FS.rows.ScrollCall
 local prices = {}
-ns.Hub.RegisterPrices("PriceLog", function(id) return prices[id] end)
+KennyPriceLog = { GetTrustedPrice = function(id) return prices[id] end }
 local function bags(t) W.bags = { [0] = t }; W.fire("BAG_UPDATE_DELAYED") end
 
 check(row.state == "hidden", "no unread scrolls: hidden")
@@ -20,7 +20,7 @@ bags({ { KWYJIBO, 2 }, { UPDOG, 1 } })
 check(SC.unread == 3 and row.state == "active" and row.headText == "3 unread scrolls", "3 unread scrolls")
 
 -- 1. Cast seen: the result is whatever appears in the bags after it (here it lands one update late).
-prices[900001] = { p = 25000, t = 1 }
+prices[900001] = { p = 25000, t = ns.Compat.Now(), market = "faction" }
 S.cast(COMP)
 bags({ { KWYJIBO, 1 }, { UPDOG, 1 } })
 check(SC.pending ~= nil and #KennyScrollCallDB.log == 0, "scroll gone, result not there yet: keep waiting")
@@ -63,7 +63,7 @@ check(SC.EntryText(SC.last) == "nothing new in your bags", "nothing appeared: sa
 
 -- 5b. Review fixes: mixed diffs are flagged and kept out of the gold total; the pre-read snapshot survives a bag update
 -- that arrives before the cast event; a read logged from bags just before its cast event isn't counted twice.
-prices = { [900006] = { p = 10000, t = 1 }, [900007] = { p = 50000, t = 1 }, [900008] = { p = 30000, t = 1 } }
+prices = { [900006] = { p = 10000, t = ns.Compat.Now(), market = "faction" }, [900007] = { p = 50000, t = ns.Compat.Now(), market = "faction" }, [900008] = { p = 30000, t = ns.Compat.Now(), market = "faction" } }
 bags({ { UPDOG, 1 }, { 900001, 1 } })
 local worth0, reads0 = KennyScrollCallDB.session.worth, KennyScrollCallDB.session.reads
 S.cast(COMP)
