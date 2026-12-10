@@ -96,7 +96,7 @@ function M.install(env)
   end
   env.C_DamageMeter = {
     IsDamageMeterAvailable = function() return true, "" end,
-    GetAvailableCombatSessions = function() return { { sessionID = 7, name = "fight", durationSeconds = 10 } } end,
+    GetAvailableCombatSessions = function() return { { sessionID = M.meterID or 7, name = "fight", durationSeconds = 10 } } end,
     GetCombatSessionSourceFromID = function() return meterSource() end,
     GetCombatSessionSourceFromType = function() return meterSource() end }
   env.UnitClass = function() return "Mage", M.class or "MAGE", 8 end
