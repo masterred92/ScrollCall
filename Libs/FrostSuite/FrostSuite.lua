@@ -6,7 +6,7 @@
 -- upgrade keeps it. Each addon works alone: with one addon loaded the dock is a single row.
 -- Look and numbers come from UI Bot's VISUAL_SPEC.md (v1): FS.C, FS.FONT, FS.PALETTE and FS.ADDONS are the drop-in tables.
 local _, ns = ...
-local MAJOR, MINOR = "FrostSuite-1.0", 6
+local MAJOR, MINOR = "FrostSuite-1.0", 7
 local FS = _G.FrostSuite_1_0
 if type(FS) ~= "table" then FS = {}; _G.FrostSuite_1_0 = FS end
 ns.FrostSuite = FS
@@ -186,6 +186,7 @@ end
 -- Name or realm unreadable (secret, missing or empty): nothing is saved; the box hides for this session only.
 -- r6: the character key is read secret-safe; when the name or realm can't be read, "Hide until I learn" lasts this session
 -- and nothing is saved.
+-- r7: WoW: Forever returns "" for every realm name since Nov 19, 2026, so a plain "" realm keys by name ("Name-").
 local function plainText(fn, ...)
   if type(fn) ~= "function" then return nil end
   local ok, v = pcall(fn, ...)
@@ -194,6 +195,10 @@ local function plainText(fn, ...)
 end
 local function charKey()
   local n, r = plainText(UnitName, "player"), plainText(GetRealmName)
+  if n and not r and type(GetRealmName) == "function" then
+    local ok, v = pcall(GetRealmName)
+    if ok and not FS.IsSecret(v) and v == "" then r = "" end
+  end
   if not (n and r) then return nil end
   return n .. "-" .. r
 end

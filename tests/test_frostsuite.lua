@@ -272,7 +272,13 @@ check(lrow.hideSession == nil, "learning it ends the session hide")
 W.secret["SecretName"] = nil; UnitName = saveName
 GetRealmName = function() return "" end
 FS.NotYet(lk, needs[1]); lrow.learnBtn.scripts.OnClick(lrow.learnBtn)
-check(FS.CharKey() == nil and lrow.hideSession == true and lrow.db.hideUntilLearned == nil, "empty realm: nothing saved")
+check(FS.CharKey() == "Kenny-" and lrow.db.hideUntilLearned and lrow.db.hideUntilLearned["Kenny-"] == true,
+  "Forever's empty realm name: saved per character name")
+FS.Learned(lk); lrow.db.hideUntilLearned = nil
+GetRealmName = function() return "SecretRealm" end; W.secret["SecretRealm"] = true
+FS.NotYet(lk, needs[1]); lrow.learnBtn.scripts.OnClick(lrow.learnBtn)
+check(FS.CharKey() == nil and lrow.hideSession == true and lrow.db.hideUntilLearned == nil, "secret realm: nothing saved")
+W.secret["SecretRealm"] = nil
 GetRealmName = saveRealm; FS.Learned(lk)
 check(FS.CharKey() == "Kenny-TestRealm", "readable name and realm: Name-Realm")
 lrow.opts.refresh = nil
